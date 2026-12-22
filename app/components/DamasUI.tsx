@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { upload } from "@vercel/blob/client";
 import { HeartOutline, PencilIcon, ImageIcon, MusicIcon, SendIcon } from "./DamasIcons";
+import PopupAmigoSecreto from "./PopupAmigoSecreto";
 
 /* -------------------------------------------------------------------- */
 /*  Blocos pequenos reutilizáveis                                        */
@@ -206,6 +207,7 @@ export function MessageForm() {
   const [musica, setMusica] = useState<File | null>(null);
   const [status, setStatus] = useState<"idle" | "enviando" | "sucesso" | "erro">("idle");
   const [erro, setErro] = useState("");
+  const [foraDaLista, setForaDaLista] = useState(false);
 
   const fotoInputRef = useRef<HTMLInputElement>(null);
   const musicaInputRef = useRef<HTMLInputElement>(null);
@@ -328,6 +330,15 @@ export function MessageForm() {
         }),
       });
 
+      if (res.status === 403) {
+        const aviso = await res.clone().json().catch(() => null);
+        if (aviso?.codigo === "FORA_DA_LISTA") {
+          setForaDaLista(true);
+          setStatus("idle");
+          return;
+        }
+      }
+
       if (!res.ok) {
         const data = await res.json().catch(() => null);
         throw new Error(data?.error || "Falha ao enviar");
@@ -403,6 +414,7 @@ export function MessageForm() {
         </div>
       ) : (
         <form onSubmit={handleSubmit}>
+          {foraDaLista && <PopupAmigoSecreto onClose={() => setForaDaLista(false)} />}
           <label htmlFor="mensagem" className="block text-xl text-purple-100 mb-2">
             Escreva sua mensagem
           </label>

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { buscarPorNumero } from "@/lib/participantes";
 import { db } from "@/lib/db";
 import { recadosAnonimos } from "@/lib/db/schema";
 import { verificarConteudo } from "@/lib/moderation";
@@ -55,6 +56,18 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Número inválido. Use DDD + número, ex: (85) 99999-8888" },
         { status: 400 }
+      );
+    }
+
+    // Amigo secreto: só aceita destinatário que está na lista
+    if (!(await buscarPorNumero(numeroNormalizado))) {
+      return NextResponse.json(
+        {
+          codigo: "FORA_DA_LISTA",
+          error:
+            "Por conta do amigo secreto, as mensagens de hoje são exclusivamente para quem está na lista do amigo secreto.",
+        },
+        { status: 403 }
       );
     }
 
