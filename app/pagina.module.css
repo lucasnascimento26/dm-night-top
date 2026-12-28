@@ -1,0 +1,23 @@
+.fundo { min-height: 100dvh; background: #000; display: flex; justify-content: center; }
+.coluna { width: 100%; max-width: 560px; container-type: inline-size; align-self: flex-start; }
+.coluna img { display: block; width: 100%; height: auto; }
+.form { position: relative; }
+.form textarea, .form input[type="tel"], .enviar, .botao, .aviso { position: absolute; margin: 0; }
+.mensagem, .whats { background: transparent; border: 0; color: #fff; font-family: system-ui, sans-serif; }
+.mensagem { resize: none; padding: 2.5cqw 1.8cqw; font-size: max(16px, 3.4cqw); line-height: 1.4; border-radius: 3cqw; }
+.whats { padding: 0 1cqw; font-size: max(16px, 3.1cqw); }
+.mensagem::placeholder, .whats::placeholder { color: #999; }
+.mensagem:focus, .mensagem:focus-visible, .whats:focus, .whats:focus-visible { outline: none !important; box-shadow: none !important; }
+.botao { cursor: pointer; border-radius: 3cqw; }
+.botao input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.botao span { position: absolute; top: 0; right: 12%; background: #f5c24a; color: #000; border-radius: 50%; width: 5cqw; height: 5cqw; display: grid; place-items: center; font-size: 3cqw; }
+.botao .previa { position: absolute; left: 50%; top: 4%; transform: translateX(-50%); width: 9cqw; height: 9cqw; object-fit: cover; border-radius: 50%; pointer-events: none; }
+.enviar { background: transparent; border: 0; border-radius: 99px; cursor: pointer; }
+.enviar:hover { box-shadow: 0 0 4cqw #ffd36b99; }
+.enviar:disabled { background: #0008; cursor: wait; }
+.enviar:focus-visible, .botao:focus-within { outline: 2px solid #ffd36b; }
+.aviso { color: #ffe3a1; text-align: center; font: max(13px, 2.6cqw) system-ui, sans-serif; }
+.aviso:not(:empty) { background: #000d; border-radius: 99px; display: grid; place-items: center; }
+.sucesso { position: absolute; left: 12%; right: 12%; top: 25%; z-index: 2; padding: 6cqw; text-align: center; background: #0a0700f5; border: 2px solid #f5c24a; border-radius: 4cqw; color: #ffe3a1; font: max(18px, 4cqw) system-ui, sans-serif; }
+.sucesso button { margin-top: 4cqw; background: #f5c24a; color: #000; border: 0; border-radius: 99px; padding: 10px 20px; font: inherit; cursor: pointer; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
