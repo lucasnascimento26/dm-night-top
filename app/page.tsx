@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
 import { upload } from "@vercel/blob/client";
 import Loader from "./components/Loader";
-import PopupAmigoSecreto from "./components/PopupAmigoSecreto";
 import styles from "./pagina.module.css";
 
 const MAX_FOTO = 15 * 1024 * 1024;
@@ -37,13 +36,20 @@ async function subir(tipo: "foto" | "musica", arquivo: File) {
   return blob.url;
 }
 
-// Posição (em px da arte 789x1994) -> porcentagem da parte de baixo (começa em y=945)
-const area = (x: number, y: number, w: number, h: number): CSSProperties => ({
-  left: `${(x / 789) * 100}%`,
-  top: `${((y - 945) / 1049) * 100}%`,
-  width: `${(w / 789) * 100}%`,
-  height: `${(h / 1049) * 100}%`,
-});
+const ESTICA = 300; // quanto a caixa de mensagem foi esticada na imagem
+const ALTURA = 1049 + ESTICA;
+
+// Posição (em px da arte original) -> porcentagem da parte de baixo (começa em y=945)
+const area = (x: number, y: number, w: number, h: number): CSSProperties => {
+  const topo = y > 1215 ? y + ESTICA : y; // o que fica abaixo da caixa desce
+  const altura = y === 1215 ? h + ESTICA : h; // só a caixa de mensagem cresce
+  return {
+    left: `${(x / 789) * 100}%`,
+    top: `${((topo - 945) / ALTURA) * 100}%`,
+    width: `${(w / 789) * 100}%`,
+    height: `${(altura / ALTURA) * 100}%`,
+  };
+};
 
 export default function Page() {
   const [mensagem, setMensagem] = useState("");
@@ -54,7 +60,6 @@ export default function Page() {
 
   const [enviando, setEnviando] = useState(false);
   const [sucesso, setSucesso] = useState(false);
-  const [foraDaLista, setForaDaLista] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isExiting, setIsExiting] = useState(false);
   const previa = useMemo(() => (foto ? URL.createObjectURL(foto) : null), [foto]);
@@ -100,7 +105,6 @@ export default function Page() {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        if (res.status === 403 && data?.codigo === "FORA_DA_LISTA") return setForaDaLista(true);
         throw new Error(data?.error || "Falha ao enviar");
       }
       setMensagem("");
@@ -120,7 +124,6 @@ export default function Page() {
     <>
     {loading && <Loader isExiting={isExiting} />}
     <main className={`${styles.fundo} ${loading ? "invisible" : "content-fade-in"}`}>
-      {foraDaLista && <PopupAmigoSecreto onClose={() => setForaDaLista(false)} />}
       <div className={styles.coluna}>
         <h1 className={styles.oculto}>Damas da Night: Recadinho do Coração. Feliz 2027!</h1>
         <img

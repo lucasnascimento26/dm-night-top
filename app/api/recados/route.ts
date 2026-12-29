@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { buscarPorNumero } from "@/lib/participantes";
 import { db } from "@/lib/db";
 import { recadosAnonimos } from "@/lib/db/schema";
 import { verificarConteudo } from "@/lib/moderation";
@@ -13,6 +12,18 @@ function normalizarTelefone(input: string): string | null {
   if (numero.length === 10 || numero.length === 11) numero = "55" + numero;
   if (numero.length >= 12 && numero.length <= 13) return numero;
   return null;
+}
+
+// Só aceita arquivos do Vercel Blob (impede o servidor de acessar links quaisquer)
+function urlValida(u: unknown): boolean {
+  if (!u) return true;
+  if (typeof u !== "string") return false;
+  try {
+    const { protocol, hostname } = new URL(u);
+    return protocol === "https:" && hostname.endsWith(".public.blob.vercel-storage.com");
+  } catch {
+    return false;
+  }
 }
 
 // Baixa a foto/música do Vercel Blob AQUI NO SERVIDOR (infra-para-infra,
@@ -59,16 +70,8 @@ export async function POST(request: Request) {
       );
     }
 
-    // Amigo secreto: só aceita destinatário que está na lista
-    if (!(await buscarPorNumero(numeroNormalizado))) {
-      return NextResponse.json(
-        {
-          codigo: "FORA_DA_LISTA",
-          error:
-            "Por conta do amigo secreto, as mensagens de hoje são exclusivamente para quem está na lista do amigo secreto.",
-        },
-        { status: 403 }
-      );
+    if (!urlValida(photoUrl) || !urlValida(musicUrl)) {
+      return NextResponse.json({ error: "Arquivo inválido" }, { status: 400 });
     }
 
     const conteudoLimpo = content.trim();
