@@ -1,3 +1,4 @@
+// C:/Users/andre_m5d5/Desktop/damasnighttop/lib/db/schema.ts
 import { pgTable, unique, serial, varchar, integer, timestamp, text, index, date, bigserial, numeric, foreignKey, boolean, uniqueIndex, primaryKey } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
@@ -252,6 +253,8 @@ export const recadosAnonimos = pgTable("recados_anonimos", {
 	content: text("content").notNull(),
 	photoUrl: text("photo_url"),
 	musicUrl: text("music_url"),
+	videoUrl: text("video_url"),
+	gifUrl: text("gif_url"),
 	photoBase64: text("photo_base64"),
 	musicBase64: text("music_base64"),
 	numeroDestinatario: varchar("numero_destinatario", { length: 20 }),

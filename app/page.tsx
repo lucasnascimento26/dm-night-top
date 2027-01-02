@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { upload } from "@vercel/blob/client";
 import Loader from "./components/Loader";
 import styles from "./recado.module.css";
 
-const MAX_FOTO = 15 * 1024 * 1024;
-const MAX_MUSICA = 20 * 1024 * 1024;
+const LIMITE_MB = { foto: 16, musica: 16, gif: 16, video: 90 } as const;
+type Tipo = keyof typeof LIMITE_MB;
+
+const NOMES: Record<Tipo, string> = { foto: "A foto", musica: "O áudio", gif: "O GIF", video: "O vídeo" };
 
 const DDDS = new Set(
   "11 12 13 14 15 16 17 18 19 21 22 24 27 28 31 32 33 34 35 37 38 41 42 43 44 45 46 47 48 49 51 53 54 55 61 62 63 64 65 66 67 68 69 71 73 74 75 77 79 81 82 83 84 85 86 87 88 89 91 92 93 94 95 96 97 98 99".split(" ")
@@ -28,25 +30,28 @@ function mascara(v: string) {
   return `(${n.slice(0, 2)}) ${resto.slice(0, corte)}${fim}`;
 }
 
-async function subir(tipo: "foto" | "musica", arquivo: File) {
+async function subir(tipo: Tipo, arquivo: File) {
   const blob = await upload(`recados/${tipo}-${Date.now()}-${arquivo.name}`, arquivo, {
     access: "public",
     handleUploadUrl: "/api/recados/upload",
+    multipart: tipo === "video",
   });
   return blob.url;
 }
 
-const LARGURA = 942; // largura da arte
-const CORTE = 662; // cabeçalho cortado do topo da arte do formulário
-const ESTICA = 510; // quanto a caixa de mensagem foi esticada
-const ALTURA = 1670 - CORTE + ESTICA;
+// O GIF sobe com o prefixo "foto" porque a rota de upload já o aceita assim
+const subirGif = (arquivo: File) => subir("foto", arquivo);
 
-// Posição (em px da arte original) -> porcentagem da imagem do formulário
-const area = (x: number, y: number, w: number, h: number, estica = 0): CSSProperties => ({
+// Tamanho real de formulario-com-fundo.webp, em pixels
+const LARGURA = 988;
+const ALTURA = 2012;
+
+// Posição na arte -> porcentagem (acompanha qualquer tamanho de tela)
+const area = (x: number, y: number, w: number, h: number): CSSProperties => ({
   left: `${(x / LARGURA) * 100}%`,
-  top: `${((y - CORTE + (y >= 940 ? ESTICA : 0)) / ALTURA) * 100}%`,
+  top: `${(y / ALTURA) * 100}%`,
   width: `${(w / LARGURA) * 100}%`,
-  height: `${((h + estica) / ALTURA) * 100}%`,
+  height: `${(h / ALTURA) * 100}%`,
 });
 
 export default function Page() {
@@ -54,6 +59,8 @@ export default function Page() {
   const [whats, setWhats] = useState("");
   const [foto, setFoto] = useState<File | null>(null);
   const [musica, setMusica] = useState<File | null>(null);
+  const [video, setVideo] = useState<File | null>(null);
+  const [gif, setGif] = useState<File | null>(null);
   const [aviso, setAviso] = useState("");
 
   const [enviando, setEnviando] = useState(false);
@@ -61,6 +68,37 @@ export default function Page() {
   const [loading, setLoading] = useState(true);
   const [isExiting, setIsExiting] = useState(false);
   const previa = useMemo(() => (foto ? URL.createObjectURL(foto) : null), [foto]);
+
+  // Foguetinho que acompanha a rolagem da mensagem
+  const textoRef = useRef<HTMLTextAreaElement>(null);
+  const trilhoRef = useRef<HTMLDivElement>(null);
+  const ultimaPosicao = useRef(0);
+  const pouso = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  function rolar() {
+    const texto = textoRef.current;
+    const trilho = trilhoRef.current;
+    if (!texto || !trilho) return;
+
+    const max = texto.scrollHeight - texto.clientHeight;
+    trilho.hidden = max <= 0; // só aparece quando há o que rolar
+    if (max > 0) trilho.style.setProperty("--pos", String(Math.min(1, Math.max(0, texto.scrollTop / max))));
+
+    if (texto.scrollTop === ultimaPosicao.current) return;
+    trilho.dataset.dir = texto.scrollTop > ultimaPosicao.current ? "desce" : "sobe";
+    trilho.dataset.voando = "sim";
+    ultimaPosicao.current = texto.scrollTop;
+    clearTimeout(pouso.current);
+    pouso.current = setTimeout(() => delete trilho.dataset.voando, 250);
+  }
+
+  useEffect(rolar, [mensagem]);
+  // refaz a conta quando a caixa muda de tamanho (imagem carregou, tela girou)
+  useEffect(() => {
+    const observador = new ResizeObserver(rolar);
+    if (textoRef.current) observador.observe(textoRef.current);
+    return () => observador.disconnect();
+  }, []);
 
   useEffect(() => () => { if (previa) URL.revokeObjectURL(previa); }, [previa]);
 
@@ -73,10 +111,16 @@ export default function Page() {
     };
   }, []);
 
-  function escolher(file: File | undefined, max: number, set: (f: File | null) => void, erro: string) {
-    if (file && file.size > max) return setAviso(erro);
+  function escolher(input: HTMLInputElement, tipo: Tipo, set: (f: File | null) => void) {
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    if (tipo === "gif" && !/\.gif$/i.test(file.name)) return setAviso("Escolha um arquivo .gif.");
+    if (file.size > LIMITE_MB[tipo] * 1024 * 1024) {
+      return setAviso(`${NOMES[tipo]} precisa ter até ${LIMITE_MB[tipo]} MB.`);
+    }
     setAviso("");
-    set(file ?? null);
+    set(file);
   }
 
   async function enviar(e: FormEvent) {
@@ -96,10 +140,12 @@ export default function Page() {
     try {
       const photoUrl = foto ? await subir("foto", foto) : undefined;
       const musicUrl = musica ? await subir("musica", musica) : undefined;
+      const videoUrl = video ? await subir("video", video) : undefined;
+      const gifUrl = gif ? await subirGif(gif) : undefined;
       const res = await fetch("/api/recados", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: texto, photoUrl, musicUrl, numeroDestinatario: numero }),
+        body: JSON.stringify({ content: texto, photoUrl, musicUrl, videoUrl, gifUrl, numeroDestinatario: numero }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
@@ -109,6 +155,8 @@ export default function Page() {
       setWhats("");
       setFoto(null);
       setMusica(null);
+      setVideo(null);
+      setGif(null);
       setSucesso(true);
     } catch (err) {
       console.error("[recado] falhou:", err);
@@ -125,22 +173,34 @@ export default function Page() {
       <div className={styles.coluna}>
         <h1 className={styles.oculto}>Damas da Night: Recadinho do Coração</h1>
         <img
-          src="/images/damas/topo.webp?v=3"
+          src="/images/damas/topo.webp?v=5"
           alt="Amizade, respeito e diversão. Mande sua mensagem de forma anônima: desabafo, recado, indireta, elogio ou pensamento. O importante é falar o que sente! Na Damas da Night até o silêncio tem voz."
         />
         <form className={styles.form} onSubmit={enviar} noValidate>
-          <img src="/images/damas/formulario.webp?v=3" alt="" />
+          <img src="/images/damas/formulario.webp?v=5" alt="" />
           <textarea
+            ref={textoRef}
+            onScroll={rolar}
             className={styles.mensagem}
-            style={area(115, 728, 725, 254, ESTICA)}
+            style={area(112, 69, 787, 1117)}
             aria-label="Seu recadinho"
             placeholder={"Digite aqui o seu recadinho...\n(Sem se identificar)"}
             value={mensagem}
             onChange={(e) => setMensagem(e.target.value)}
           />
+          <div ref={trilhoRef} className={styles.trilho} style={area(858, 225, 26, 915)} aria-hidden="true" hidden>
+            <div className={styles.foguete}>
+              <svg viewBox="0 0 12 18">
+                <path d="M6 0C9 3 10 7 9 13H3C2 7 3 3 6 0Z" fill="#fff" />
+                <path d="M3 9L0 16L3.5 13.5ZM9 9L12 16L8.5 13.5Z" fill="#f05aff" />
+                <circle cx="6" cy="7" r="1.7" fill="#a21caf" />
+              </svg>
+              <span className={styles.fogo} />
+            </div>
+          </div>
           <input
             className={styles.whats}
-            style={area(270, 1085, 525, 66)}
+            style={area(275, 1282, 565, 73)}
             aria-label="WhatsApp de quem vai receber, com DDD"
             type="tel"
             inputMode="numeric"
@@ -148,17 +208,31 @@ export default function Page() {
             value={whats}
             onChange={(e) => setWhats(mascara(e.target.value))}
           />
-          <label className={styles.botao} style={area(250, 1192, 150, 155)} title={foto?.name}>
-            <input type="file" accept="image/*" aria-label="Anexar foto" onChange={(e) => { escolher(e.target.files?.[0], MAX_FOTO, setFoto, "A foto precisa ter até 15MB."); e.target.value = ""; }} />
+
+          {/* Os botões abaixo são transparentes: o desenho já está na imagem */}
+          <label className={styles.botao} style={area(262, 1385, 156, 150)} title={foto?.name}>
+            <input type="file" accept="image/*,.jfif,.heic,.heif" aria-label="Anexar foto" onChange={(e) => escolher(e.target, "foto", setFoto)} />
             {previa && <img src={previa} alt="" className={styles.previa} />}
             {foto && <span>✓</span>}
           </label>
-          <label className={styles.botao} style={area(525, 1192, 185, 155)} title={musica?.name}>
-            <input type="file" accept="audio/*,.opus,.ogg,.m4a,.aac,.flac,.mp3,.wav" aria-label="Anexar música" onChange={(e) => { escolher(e.target.files?.[0], MAX_MUSICA, setMusica, "O áudio precisa ter até 20MB."); e.target.value = ""; }} />
+
+          <label className={styles.botao} style={area(566, 1385, 166, 150)} title={musica?.name}>
+            <input type="file" accept="audio/*,.opus,.ogg,.m4a,.aac,.flac,.mp3,.wav" aria-label="Anexar música" onChange={(e) => escolher(e.target, "musica", setMusica)} />
             {musica && <span>✓</span>}
           </label>
-          <button type="submit" className={styles.enviar} style={area(180, 1378, 580, 145)} aria-label="Enviar" disabled={enviando} />
-          <p role="status" className={styles.aviso} style={area(90, 1526, 762, 34)}>{enviando ? "Enviando..." : aviso}</p>
+
+          <label className={styles.botao} style={area(262, 1553, 156, 150)} title={video?.name}>
+            <input type="file" accept="video/mp4,video/quicktime,video/3gpp,.mp4,.mov,.3gp" aria-label="Anexar vídeo" onChange={(e) => escolher(e.target, "video", setVideo)} />
+            {video && <span>✓</span>}
+          </label>
+
+          <label className={styles.botao} style={area(566, 1553, 166, 150)} title={gif?.name}>
+            <input type="file" accept="image/gif,.gif" aria-label="Anexar GIF" onChange={(e) => escolher(e.target, "gif", setGif)} />
+            {gif && <span>✓</span>}
+          </label>
+
+          <button type="submit" className={styles.enviar} style={area(183, 1725, 627, 135)} aria-label="Enviar" disabled={enviando} />
+          <p role="status" className={styles.aviso} style={area(90, 1866, 810, 36)}>{enviando ? "Enviando..." : aviso}</p>
           {sucesso && (
             <div className={styles.sucesso} role="status">
               <p>Seu recadinho foi enviado! 💌</p>

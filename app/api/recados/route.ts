@@ -1,12 +1,11 @@
+// C:/Users/andre_m5d5/Desktop/damasnighttop/app/api/recados/route.ts
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { recadosAnonimos } from "@/lib/db/schema";
 import { verificarConteudo } from "@/lib/moderation";
-import { verificarConteudoIA } from "@/lib/ai-moderation";
 import { verificarRateLimit, extrairIp } from "@/lib/rate-limit";
 
-// Mesma lógica usada no bot (confissoesHandler.js → extrairNumero),
-// pra garantir que o formato salvo aqui seja o mesmo que o bot espera.
+// Mesma lógica usada no bot (confissoesHandler.js → extrairNumero)
 function normalizarTelefone(input: string): string | null {
   let numero = input.replace(/\D/g, "");
   if (numero.length === 10 || numero.length === 11) numero = "55" + numero;
@@ -26,9 +25,7 @@ function urlValida(u: unknown): boolean {
   }
 }
 
-// Baixa a foto/música do Vercel Blob AQUI NO SERVIDOR (infra-para-infra,
-// não depende da rede do celular do bot) e converte para base64, para
-// o bot encontrar tudo pronto no banco, sem precisar baixar nada depois.
+// Só foto e música viram base64. Vídeo e GIF ficam apenas como link.
 async function baixarComoBase64(url: string): Promise<string | null> {
   try {
     const res = await fetch(url);
@@ -44,10 +41,12 @@ async function baixarComoBase64(url: string): Promise<string | null> {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { content, photoUrl, musicUrl, numeroDestinatario } = body as {
+    const { content, photoUrl, musicUrl, videoUrl, gifUrl, numeroDestinatario } = body as {
       content?: string;
       photoUrl?: string;
       musicUrl?: string;
+      videoUrl?: string;
+      gifUrl?: string;
       numeroDestinatario?: string;
     };
 
@@ -56,10 +55,7 @@ export async function POST(request: Request) {
     }
 
     if (!numeroDestinatario || typeof numeroDestinatario !== "string") {
-      return NextResponse.json(
-        { error: "Número de WhatsApp obrigatório" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Número de WhatsApp obrigatório" }, { status: 400 });
     }
 
     const numeroNormalizado = normalizarTelefone(numeroDestinatario);
@@ -70,15 +66,13 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!urlValida(photoUrl) || !urlValida(musicUrl)) {
+    if (![photoUrl, musicUrl, videoUrl, gifUrl].every(urlValida)) {
       return NextResponse.json({ error: "Arquivo inválido" }, { status: 400 });
     }
 
     const conteudoLimpo = content.trim();
 
-    // --- Camada 1: filtro de lista de palavras (rápido, sem depender de rede) ---
-    const moderacaoLista = verificarConteudo(conteudoLimpo);
-    if (moderacaoLista.bloqueado) {
+    if (verificarConteudo(conteudoLimpo).bloqueado) {
       return NextResponse.json(
         {
           error:
@@ -88,46 +82,25 @@ export async function POST(request: Request) {
       );
     }
 
-    // --- Camada 2: moderação por IA (OpenAI Moderation, gratuita) ---
-    // Pega o que a lista de palavras não cobre: erro de digitação proposital,
-    // indiretas, gírias novas, etc. Se a API falhar ou não estiver
-    // configurada, deixa passar (fail-open) — o recado ainda cai na fila
-    // de aprovação manual (status "pendente").
-    const moderacaoIA = await verificarConteudoIA(conteudoLimpo);
-    if (moderacaoIA.bloqueado) {
-      return NextResponse.json(
-        {
-          error:
-            "Sua mensagem foi identificada como conteúdo impróprio. Reescreva o recado.",
-        },
-        { status: 422 }
-      );
-    }
-
-    // --- Rate limiting ---------------------------------------------------
     const ip = extrairIp(request);
-    const rateLimit = await verificarRateLimit({
-      ip,
-      numeroDestinatario: numeroNormalizado,
-    });
-
+    const rateLimit = await verificarRateLimit({ ip, numeroDestinatario: numeroNormalizado });
     if (!rateLimit.permitido) {
       return NextResponse.json({ error: rateLimit.motivo }, { status: 429 });
     }
 
-    // --- Baixa foto/música do Blob e converte para base64 -----------------
     const [photoBase64, musicBase64] = await Promise.all([
       photoUrl ? baixarComoBase64(photoUrl) : Promise.resolve(null),
       musicUrl ? baixarComoBase64(musicUrl) : Promise.resolve(null),
     ]);
 
-    // --- Salva como pendente, aguardando aprovação manual -----------------
     await db.insert(recadosAnonimos).values({
       content: conteudoLimpo,
       photoUrl: photoUrl || null,
       musicUrl: musicUrl || null,
-      photoBase64: photoBase64,
-      musicBase64: musicBase64,
+      videoUrl: videoUrl || null,
+      gifUrl: gifUrl || null,
+      photoBase64,
+      musicBase64,
       numeroDestinatario: numeroNormalizado,
       status: "pendente",
       ip: ip || null,
