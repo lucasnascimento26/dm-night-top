@@ -1,0 +1,68 @@
+.fundo { min-height: 100dvh; background: #1c082d; display: flex; justify-content: center; }
+.coluna { width: 100%; max-width: 480px; }
+.coluna > img, .form > img { display: block; width: 100%; height: auto; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.form { position: relative; container-type: inline-size; }
+
+.mensagem, .whats, .botao, .enviar, .aviso { position: absolute; margin: 0; box-sizing: border-box; }
+
+.mensagem, .whats {
+  background: transparent;
+  border: 0;
+  color: #fff;
+  font-family: Georgia, "Times New Roman", serif;
+  border-radius: 12px;
+}
+.mensagem { resize: none; padding: 4px; line-height: 1.4; font-size: max(16px, 3.9cqw); }
+.whats { padding: 0 4px; font-size: max(16px, 4.6cqw); }
+.mensagem::placeholder, .whats::placeholder { color: #f1dcff; opacity: 0.85; }
+
+.botao { cursor: pointer; border-radius: 20px; }
+.botao input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.botao span {
+  position: absolute; top: 0; right: 8%;
+  width: 6cqw; height: 6cqw; border-radius: 50%;
+  display: grid; place-items: center;
+  background: #22c55e; color: #fff; font-size: 4cqw; pointer-events: none;
+}
+.previa {
+  position: absolute; left: 50%; top: 4%; translate: -50% 0; width: 12cqw; aspect-ratio: 1;
+  border-radius: 50%; object-fit: cover; pointer-events: none;
+}
+
+.enviar { background: transparent; border: 0; border-radius: 999px; cursor: pointer; }
+.enviar:active { background: rgba(255, 255, 255, 0.15); }
+.enviar:disabled { background: rgba(0, 0, 0, 0.4); cursor: wait; }
+
+.mensagem, .mensagem:focus, .mensagem:focus-visible,
+.whats, .whats:focus, .whats:focus-visible {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  -webkit-tap-highlight-color: transparent;
+}
+.botao, .enviar { -webkit-tap-highlight-color: transparent; }
+.enviar:focus-visible, .botao:has(input:focus-visible) { outline: 2px solid #ffb8f5; }
+
+.aviso {
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  color: #fff; font-size: 3.2cqw; font-weight: 700; text-shadow: 0 0 6px #000, 0 0 3px #000;
+}
+
+.sucesso {
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  padding: 24px; text-align: center; color: #fff; font-size: 20px;
+  background: rgba(28, 8, 45, 0.94);
+}
+.sucesso button {
+  padding: 12px 24px; border-radius: 999px; border: 1px solid #ff9df2;
+  background: #8b1fb8; color: #fff; font-size: 16px; cursor: pointer;
+}
+
+/* fundo da caixa de mensagem */
+.mensagem {
+  background: url("/images/back-text.webp") center / cover no-repeat;
+  border-radius: 4.5cqw;
+  padding: 4cqw;
+}

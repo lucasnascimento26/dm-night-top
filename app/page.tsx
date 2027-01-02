@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
 import { upload } from "@vercel/blob/client";
 import Loader from "./components/Loader";
-import styles from "./pagina.module.css";
+import styles from "./recado.module.css";
 
 const MAX_FOTO = 15 * 1024 * 1024;
 const MAX_MUSICA = 20 * 1024 * 1024;
@@ -36,20 +36,18 @@ async function subir(tipo: "foto" | "musica", arquivo: File) {
   return blob.url;
 }
 
-const ESTICA = 300; // quanto a caixa de mensagem foi esticada na imagem
-const ALTURA = 1049 + ESTICA;
+const LARGURA = 942; // largura da arte
+const CORTE = 662; // cabeçalho cortado do topo da arte do formulário
+const ESTICA = 510; // quanto a caixa de mensagem foi esticada
+const ALTURA = 1670 - CORTE + ESTICA;
 
-// Posição (em px da arte original) -> porcentagem da parte de baixo (começa em y=945)
-const area = (x: number, y: number, w: number, h: number): CSSProperties => {
-  const topo = y > 1215 ? y + ESTICA : y; // o que fica abaixo da caixa desce
-  const altura = y === 1215 ? h + ESTICA : h; // só a caixa de mensagem cresce
-  return {
-    left: `${(x / 789) * 100}%`,
-    top: `${((topo - 945) / ALTURA) * 100}%`,
-    width: `${(w / 789) * 100}%`,
-    height: `${(altura / ALTURA) * 100}%`,
-  };
-};
+// Posição (em px da arte original) -> porcentagem da imagem do formulário
+const area = (x: number, y: number, w: number, h: number, estica = 0): CSSProperties => ({
+  left: `${(x / LARGURA) * 100}%`,
+  top: `${((y - CORTE + (y >= 940 ? ESTICA : 0)) / ALTURA) * 100}%`,
+  width: `${(w / LARGURA) * 100}%`,
+  height: `${((h + estica) / ALTURA) * 100}%`,
+});
 
 export default function Page() {
   const [mensagem, setMensagem] = useState("");
@@ -125,16 +123,16 @@ export default function Page() {
     {loading && <Loader isExiting={isExiting} />}
     <main className={`${styles.fundo} ${loading ? "invisible" : "content-fade-in"}`}>
       <div className={styles.coluna}>
-        <h1 className={styles.oculto}>Damas da Night: Recadinho do Coração. Feliz 2027!</h1>
+        <h1 className={styles.oculto}>Damas da Night: Recadinho do Coração</h1>
         <img
-          src="/images/damas/topo.webp"
-          alt="Que seja um ano repleto de alegria, paz, amor e muitos motivos para sorrir! Mande sua mensagem de forma anônima: desabafo, recado, indireta, elogio ou pensamento."
+          src="/images/damas/topo.webp?v=3"
+          alt="Amizade, respeito e diversão. Mande sua mensagem de forma anônima: desabafo, recado, indireta, elogio ou pensamento. O importante é falar o que sente! Na Damas da Night até o silêncio tem voz."
         />
         <form className={styles.form} onSubmit={enviar} noValidate>
-          <img src="/images/damas/formulario.webp" alt="" />
+          <img src="/images/damas/formulario.webp?v=3" alt="" />
           <textarea
             className={styles.mensagem}
-            style={area(134, 1215, 527, 245)}
+            style={area(115, 728, 725, 254, ESTICA)}
             aria-label="Seu recadinho"
             placeholder={"Digite aqui o seu recadinho...\n(Sem se identificar)"}
             value={mensagem}
@@ -142,7 +140,7 @@ export default function Page() {
           />
           <input
             className={styles.whats}
-            style={area(224, 1556, 415, 56)}
+            style={area(270, 1085, 525, 66)}
             aria-label="WhatsApp de quem vai receber, com DDD"
             type="tel"
             inputMode="numeric"
@@ -150,17 +148,17 @@ export default function Page() {
             value={whats}
             onChange={(e) => setWhats(mascara(e.target.value))}
           />
-          <label className={styles.botao} style={area(250, 1636, 120, 106)} title={foto?.name}>
+          <label className={styles.botao} style={area(250, 1192, 150, 155)} title={foto?.name}>
             <input type="file" accept="image/*" aria-label="Anexar foto" onChange={(e) => { escolher(e.target.files?.[0], MAX_FOTO, setFoto, "A foto precisa ter até 15MB."); e.target.value = ""; }} />
             {previa && <img src={previa} alt="" className={styles.previa} />}
             {foto && <span>✓</span>}
           </label>
-          <label className={styles.botao} style={area(420, 1636, 140, 106)} title={musica?.name}>
+          <label className={styles.botao} style={area(525, 1192, 185, 155)} title={musica?.name}>
             <input type="file" accept="audio/*,.opus,.ogg,.m4a,.aac,.flac,.mp3,.wav" aria-label="Anexar música" onChange={(e) => { escolher(e.target.files?.[0], MAX_MUSICA, setMusica, "O áudio precisa ter até 20MB."); e.target.value = ""; }} />
             {musica && <span>✓</span>}
           </label>
-          <button type="submit" className={styles.enviar} style={area(195, 1764, 396, 82)} aria-label="Enviar" disabled={enviando} />
-          <p role="status" className={styles.aviso} style={area(130, 1856, 530, 34)}>{enviando ? "Enviando..." : aviso}</p>
+          <button type="submit" className={styles.enviar} style={area(180, 1378, 580, 145)} aria-label="Enviar" disabled={enviando} />
+          <p role="status" className={styles.aviso} style={area(90, 1526, 762, 34)}>{enviando ? "Enviando..." : aviso}</p>
           {sucesso && (
             <div className={styles.sucesso} role="status">
               <p>Seu recadinho foi enviado! 💌</p>
