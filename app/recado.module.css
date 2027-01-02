@@ -29,6 +29,11 @@
   display: grid; place-items: center;
   background: #22c55e; color: #fff; font-size: 4cqw; pointer-events: none;
 }
+.remover {
+  position: absolute; z-index: 1; margin: 0; padding: 0; border: 0; border-radius: 50%;
+  display: grid; place-items: center;
+  background: #ef4444; color: #fff; font-size: 5cqw; line-height: 1; cursor: pointer;
+}
 .previa {
   position: absolute; left: 50%; top: 0; translate: -50% 0; width: 12cqw; aspect-ratio: 1;
   border-radius: 50%; object-fit: cover; pointer-events: none;

@@ -42,6 +42,13 @@ async function subir(tipo: Tipo, arquivo: File) {
 // O GIF sobe com o prefixo "foto" porque a rota de upload já o aceita assim
 const subirGif = (arquivo: File) => subir("foto", arquivo);
 
+// Endereço temporário do arquivo escolhido, para mostrar a miniatura
+function usePrevia(arquivo: File | null) {
+  const url = useMemo(() => (arquivo ? URL.createObjectURL(arquivo) : null), [arquivo]);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  return url;
+}
+
 // Tamanho real de formulario-com-fundo.webp, em pixels
 const LARGURA = 988;
 const ALTURA = 2012;
@@ -67,7 +74,9 @@ export default function Page() {
   const [sucesso, setSucesso] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isExiting, setIsExiting] = useState(false);
-  const previa = useMemo(() => (foto ? URL.createObjectURL(foto) : null), [foto]);
+  const previa = usePrevia(foto);
+  const previaVideo = usePrevia(video);
+  const previaGif = usePrevia(gif);
 
   // Foguetinho que acompanha a rolagem da mensagem
   const textoRef = useRef<HTMLTextAreaElement>(null);
@@ -100,8 +109,6 @@ export default function Page() {
     return () => observador.disconnect();
   }, []);
 
-  useEffect(() => () => { if (previa) URL.revokeObjectURL(previa); }, [previa]);
-
   useEffect(() => {
     const sair = setTimeout(() => setIsExiting(true), 3200);
     const remover = setTimeout(() => setLoading(false), 4000);
@@ -122,6 +129,15 @@ export default function Page() {
     setAviso("");
     set(file);
   }
+
+  // X vermelho que descarta o anexo escolhido
+  const botaoX = (arquivo: File | null, set: (f: File | null) => void, x: number, y: number, nome: string) =>
+    arquivo && (
+      <button type="button" className={styles.remover} style={area(x, y, 62, 62)} aria-label={`Remover ${nome}`}
+        disabled={enviando} onClick={() => set(null)}>
+        ×
+      </button>
+    );
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -173,11 +189,11 @@ export default function Page() {
       <div className={styles.coluna}>
         <h1 className={styles.oculto}>Damas da Night: Recadinho do Coração</h1>
         <img
-          src="/images/damas/topo.webp?v=5"
+          src="/images/damas/topo.webp?v=9"
           alt="Amizade, respeito e diversão. Mande sua mensagem de forma anônima: desabafo, recado, indireta, elogio ou pensamento. O importante é falar o que sente! Na Damas da Night até o silêncio tem voz."
         />
         <form className={styles.form} onSubmit={enviar} noValidate>
-          <img src="/images/damas/formulario.webp?v=5" alt="" />
+          <img src="/images/damas/formulario.webp?v=8" alt="" />
           <textarea
             ref={textoRef}
             onScroll={rolar}
@@ -223,13 +239,20 @@ export default function Page() {
 
           <label className={styles.botao} style={area(262, 1553, 156, 150)} title={video?.name}>
             <input type="file" accept="video/mp4,video/quicktime,video/3gpp,.mp4,.mov,.3gp" aria-label="Anexar vídeo" onChange={(e) => escolher(e.target, "video", setVideo)} />
+            {previaVideo && <video src={previaVideo} className={styles.previa} autoPlay muted loop playsInline />}
             {video && <span>✓</span>}
           </label>
 
           <label className={styles.botao} style={area(566, 1553, 166, 150)} title={gif?.name}>
             <input type="file" accept="image/gif,.gif" aria-label="Anexar GIF" onChange={(e) => escolher(e.target, "gif", setGif)} />
+            {previaGif && <img src={previaGif} alt="" className={styles.previa} />}
             {gif && <span>✓</span>}
           </label>
+
+          {botaoX(foto, setFoto, 262, 1385, "a foto")}
+          {botaoX(musica, setMusica, 566, 1385, "a música")}
+          {botaoX(video, setVideo, 262, 1553, "o vídeo")}
+          {botaoX(gif, setGif, 566, 1553, "o GIF")}
 
           <button type="submit" className={styles.enviar} style={area(183, 1725, 627, 135)} aria-label="Enviar" disabled={enviando} />
           <p role="status" className={styles.aviso} style={area(90, 1866, 810, 36)}>{enviando ? "Enviando..." : aviso}</p>
