@@ -255,7 +255,6 @@ export default function Page() {
           {botaoX(gif, setGif, 566, 1553, "o GIF")}
 
           <button type="submit" className={styles.enviar} style={area(183, 1725, 627, 135)} aria-label="Enviar" disabled={enviando} />
-          <p role="status" className={styles.aviso} style={area(90, 1866, 810, 36)}>{enviando ? "Enviando..." : aviso}</p>
           {sucesso && (
             <div className={styles.sucesso} role="status">
               <p>Seu recadinho foi enviado! 💌</p>
@@ -265,6 +264,15 @@ export default function Page() {
         </form>
       </div>
     </main>
+    {/* fica fora do <main> para cobrir a tela inteira */}
+    {(enviando || aviso) && (
+      <div className={styles.popup}>
+        <div className={styles.caixa} role="alertdialog" aria-modal="true" aria-labelledby="texto-aviso">
+          <p id="texto-aviso">{enviando ? "Enviando..." : aviso}</p>
+          {!enviando && <button type="button" autoFocus onClick={() => setAviso("")}>OK</button>}
+        </div>
+      </div>
+    )}
     </>
   );
 }
